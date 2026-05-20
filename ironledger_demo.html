@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IronLedger — Real-Time Trading Platform</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #0f1528;
+    --bg-card: #141c2e;
+    --bg-card-hover: #1a2438;
+    --bg-input: #0d1220;
+    --accent-green: #00d4aa;
+    --accent-red: #ff4757;
+    --accent-blue: #3d8bff;
+    --accent-gold: #f0a500;
+    --text-primary: #e8edf5;
+    --text-secondary: #7a8499;
+    --text-muted: #4a5568;
+    --border: #1e2d45;
+    --border-bright: #2a3f5f;
+    --green-dim: rgba(0, 212, 170, 0.1);
+    --red-dim: rgba(255, 71, 87, 0.1);
+    --blue-dim: rgba(61, 139, 255, 0.1);
+    --gold-dim: rgba(240, 165, 0, 0.1);
+  }
+
+  body {
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* TOP NAV */
+  .nav {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-logo {
+    width: 28px;
+    height: 28px;
+    background: var(--accent-green);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: #0a0e1a;
+  }
+
+  .nav-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    color: var(--text-primary);
+  }
+
+  .nav-title span {
+    color: var(--accent-green);
+  }
+
+  .nav-ticker {
+    display: flex;
+    gap: 24px;
+  }
+
+  .ticker-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ticker-symbol {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .ticker-price {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ticker-change {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .ticker-change.up { background: var(--green-dim); color: var(--accent-green); }
+  .ticker-change.down { background: var(--red-dim); color: var(--accent-red); }
+
+  .nav-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    grid-template-rows: auto 1fr;
+    gap: 1px;
+    background: var(--border);
+    height: calc(100vh - 52px);
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--bg-card);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .panel::-webkit-scrollbar { width: 4px; }
+  .panel::-webkit-scrollbar-track { background: transparent; }
+  .panel::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+
+  /* METRIC STRIP */
+  .metric-strip {
+    grid-column: 1 / -1;
+    background: var(--bg-secondary);
+    padding: 12px 24px;
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .metric-value {
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.5px;
+  }
+
+  .metric-value.green { color: var(--accent-green); }
+  .metric-value.red { color: var(--accent-red); }
+  .metric-value.blue { color: var(--accent-blue); }
+  .metric-value.gold { color: var(--accent-gold); }
+  .metric-value.white { color: var(--text-primary); }
+
+  .metric-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .metric-divider {
+    width: 1px;
+    height: 36px;
+    background: var(--border);
+  }
+
+  /* PANEL HEADER */
+  .panel-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg-card);
+    z-index: 10;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .panel-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+
+  .badge-green { background: var(--green-dim); color: var(--accent-green); }
+  .badge-blue { background: var(--blue-dim); color: var(--accent-blue); }
+  .badge-red { background: var(--red-dim); color: var(--accent-red); }
+
+  /* ORDER BOOK */
+  .orderbook-headers {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    padding: 6px 16px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .orderbook-headers span:last-child { text-align: right; }
+
+  .order-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    padding: 5px 16px;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .order-row:hover { background: var(--bg-card-hover); }
+
+  .order-row .fill-bar {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    opacity: 0.08;
+    right: 0;
+  }
+
+  .order-row.ask .fill-bar { background: var(--accent-red); }
+  .order-row.bid .fill-bar { background: var(--accent-green); }
+
+  .order-row.ask .col-price { color: var(--accent-red); font-weight: 600; }
+  .order-row.bid .col-price { color: var(--accent-green); font-weight: 600; }
+
+  .order-row .col-qty { color: var(--text-secondary); }
+  .order-row .col-total { text-align: right; color: var(--text-muted); }
+
+  .spread-row {
+    padding: 6px 16px;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .spread-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .spread-value { font-size: 12px; font-weight: 600; color: var(--accent-gold); }
+  .last-price { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+  /* CENTER CHART */
+  .chart-container {
+    padding: 16px;
+    flex: 1;
+  }
+
+  .chart-controls {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .chart-btn {
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+
+  .chart-btn:hover, .chart-btn.active {
+    background: var(--blue-dim);
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+  }
+
+  /* ORDER FORM */
+  .order-form {
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .form-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-bottom: 14px;
+    background: var(--bg-input);
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .form-tab {
+    padding: 7px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+
+  .form-tab.buy.active { background: var(--accent-green); color: #0a0e1a; }
+  .form-tab.sell.active { background: var(--accent-red); color: white; }
+  .form-tab:not(.active) { color: var(--text-muted); }
+  .form-tab:not(.active):hover { color: var(--text-secondary); }
+
+  .form-group {
+    margin-bottom: 10px;
+  }
+
+  .form-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+  }
+
+  .form-label span { color: var(--text-secondary); font-size: 11px; }
+
+  .form-input {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+
+  .form-input:focus { border-color: var(--accent-blue); }
+
+  .form-select {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .order-summary {
+    background: var(--bg-input);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .summary-row:last-child { margin-bottom: 0; }
+  .summary-row span:last-child { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .summary-row.total span:last-child { color: var(--text-primary); font-weight: 600; font-size: 12px; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 11px;
+    border-radius: 7px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    letter-spacing: 0.2px;
+  }
+
+  .submit-btn.buy { background: var(--accent-green); color: #0a0e1a; }
+  .submit-btn.sell { background: var(--accent-red); color: white; }
+  .submit-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .submit-btn:active { transform: translateY(0); }
+
+  /* TRADES */
+  .trade-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 80px;
+    padding: 7px 16px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+    transition: background 0.1s;
+  }
+
+  .trade-row:hover { background: var(--bg-card-hover); }
+
+  .trade-row .col-side {
+    font-weight: 600;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .side-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .trade-row .col-price { color: var(--text-primary); font-weight: 500; }
+  .trade-row .col-qty { color: var(--text-secondary); }
+  .trade-row .col-time { color: var(--text-muted); font-size: 11px; text-align: right; }
+
+  .trades-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 80px;
+    padding: 6px 16px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .trades-header span:last-child { text-align: right; }
+
+  /* RIGHT PANEL */
+  .portfolio-card {
+    margin: 12px;
+    background: var(--bg-secondary);
+    border-radius: 10px;
+    padding: 14px;
+    border: 1px solid var(--border);
+  }
+
+  .portfolio-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .portfolio-value {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+
+  .portfolio-pnl {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .portfolio-pnl.positive { color: var(--accent-green); }
+  .portfolio-pnl.negative { color: var(--accent-red); }
+
+  .holdings-section {
+    padding: 0 12px 12px;
+  }
+
+  .holding-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    transition: border-color 0.15s;
+  }
+
+  .holding-row:hover { border-color: var(--border-bright); }
+
+  .holding-left { display: flex; flex-direction: column; gap: 2px; }
+  .holding-ticker { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .holding-shares { font-size: 11px; color: var(--text-muted); }
+  .holding-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .holding-value { font-size: 13px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .holding-pnl { font-size: 11px; font-weight: 500; }
+  .holding-pnl.pos { color: var(--accent-green); }
+  .holding-pnl.neg { color: var(--accent-red); }
+
+  .activity-section {
+    padding: 0 12px 12px;
+  }
+
+  .activity-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .activity-item:last-child { border-bottom: none; }
+
+  .activity-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .activity-icon.buy { background: var(--green-dim); color: var(--accent-green); }
+  .activity-icon.sell { background: var(--red-dim); color: var(--accent-red); }
+
+  .activity-text { flex: 1; }
+  .activity-title { font-size: 12px; font-weight: 500; color: var(--text-primary); }
+  .activity-sub { font-size: 11px; color: var(--text-muted); }
+  .activity-amount { font-size: 12px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* NOTIFICATION */
+  .notification {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 12px 16px;
+    max-width: 280px;
+    z-index: 1000;
+    display: none;
+    animation: slideIn 0.2s ease;
+  }
+
+  .notification.show { display: block; }
+
+  @keyframes slideIn {
+    from { transform: translateY(10px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .notif-title { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .notif-body { font-size: 11px; color: var(--text-secondary); }
+  .notif-title.success { color: var(--accent-green); }
+  .notif-title.error { color: var(--accent-red); }
+
+  /* API STATUS */
+  .api-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--bg-input);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin: 8px 12px 0;
+  }
+
+  .api-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .api-dot.connected { background: var(--accent-green); }
+  .api-dot.disconnected { background: var(--accent-red); }
+
+  /* TABS */
+  .section-tabs {
+    display: flex;
+    padding: 10px 16px 0;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-tab {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-bottom: 8px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .section-tab.active {
+    color: var(--accent-blue);
+    border-bottom-color: var(--accent-blue);
+  }
+
+  .section-tab:hover:not(.active) { color: var(--text-secondary); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* SCROLLBAR for center */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .chart-wrapper {
+    flex: 1;
+    padding: 12px 16px;
+    min-height: 200px;
+  }
+
+  .trades-wrapper {
+    flex: 1;
+    overflow-y: auto;
+    border-top: 1px solid var(--border);
+  }
+
+  .trades-wrapper::-webkit-scrollbar { width: 4px; }
+  .trades-wrapper::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+
+  .empty-state {
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .stock-selector {
+    display: flex;
+    gap: 6px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stock-btn {
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+
+  .stock-btn:hover { border-color: var(--border-bright); color: var(--text-primary); }
+  .stock-btn.active { background: var(--blue-dim); border-color: var(--accent-blue); color: var(--accent-blue); }
+
+  .vwap-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 16px;
+    font-size: 11px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .vwap-label { color: var(--text-muted); }
+  .vwap-value { color: var(--accent-gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-logo">IL</div>
+    <span class="nav-title">Iron<span>Ledger</span></span>
+  </div>
+  <div class="nav-ticker">
+    <div class="ticker-item">
+      <span class="ticker-symbol">AAPL</span>
+      <span class="ticker-price" id="nav-aapl">$152.00</span>
+      <span class="ticker-change up" id="nav-aapl-chg">+1.33%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-symbol">TSLA</span>
+      <span class="ticker-price">$248.50</span>
+      <span class="ticker-change up">+2.14%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-symbol">MSFT</span>
+      <span class="ticker-price">$415.20</span>
+      <span class="ticker-change down">-0.87%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-symbol">NVDA</span>
+      <span class="ticker-price">$875.40</span>
+      <span class="ticker-change up">+3.21%</span>
+    </div>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    <span id="api-status-text">Connecting to API...</span>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- METRIC STRIP -->
+  <div class="metric-strip">
+    <div class="metric">
+      <div class="metric-label">Last Price</div>
+      <div class="metric-value white" id="m-last">—</div>
+      <div class="metric-sub">AAPL</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">VWAP</div>
+      <div class="metric-value gold" id="m-vwap">—</div>
+      <div class="metric-sub">Vol. weighted avg</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">24H Volume</div>
+      <div class="metric-value blue" id="m-vol">—</div>
+      <div class="metric-sub">shares traded</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">Daily High</div>
+      <div class="metric-value green" id="m-high">—</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">Daily Low</div>
+      <div class="metric-value red" id="m-low">—</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">Spread</div>
+      <div class="metric-value gold" id="m-spread">—</div>
+      <div class="metric-sub">bid / ask gap</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">Open Orders</div>
+      <div class="metric-value blue" id="m-orders">—</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-label">Trades Today</div>
+      <div class="metric-value white" id="m-trades">—</div>
+    </div>
+  </div>
+
+  <!-- LEFT: ORDER BOOK -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Order Book</span>
+      <span class="panel-badge badge-green" id="ob-ticker">AAPL</span>
+    </div>
+
+    <div class="stock-selector">
+      <button class="stock-btn active" onclick="switchStock('AAPL', this)">AAPL</button>
+      <button class="stock-btn" onclick="switchStock('TSLA', this)">TSLA</button>
+      <button class="stock-btn" onclick="switchStock('MSFT', this)">MSFT</button>
+      <button class="stock-btn" onclick="switchStock('NVDA', this)">NVDA</button>
+    </div>
+
+    <div class="orderbook-headers">
+      <span>Price</span>
+      <span>Qty</span>
+      <span style="text-align:right">Total</span>
+    </div>
+    <div id="asks-container"></div>
+
+    <div class="spread-row">
+      <span class="spread-label">Spread</span>
+      <span class="last-price" id="ob-last">—</span>
+      <span class="spread-value" id="ob-spread">—</span>
+    </div>
+
+    <div id="bids-container"></div>
+  </div>
+
+  <!-- CENTER: CHART + FORM + TRADES -->
+  <div class="panel center-panel">
+
+    <div class="chart-wrapper">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div>
+          <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.8px;">Price History</div>
+          <div style="font-size:20px; font-weight:700; color:var(--text-primary); letter-spacing:-0.5px;" id="chart-price">$152.00</div>
+        </div>
+        <div class="chart-controls">
+          <button class="chart-btn active">Live</button>
+          <button class="chart-btn">1H</button>
+          <button class="chart-btn">1D</button>
+        </div>
+      </div>
+      <div style="height:160px; position:relative;">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+
+    <div class="vwap-line">
+      <span class="vwap-label">VWAP</span>
+      <span class="vwap-value" id="chart-vwap">—</span>
+    </div>
+
+    <div class="order-form">
+      <div class="form-tabs">
+        <button class="form-tab buy active" id="tab-buy" onclick="switchSide('BUY')">Buy</button>
+        <button class="form-tab sell" id="tab-sell" onclick="switchSide('SELL')">Sell</button>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">
+          <span>Order Type</span>
+        </div>
+        <select class="form-select" id="order-type" onchange="updateOrderType()">
+          <option value="LIMIT">Limit Order</option>
+          <option value="MARKET">Market Order</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="price-group">
+        <div class="form-label">
+          <span>Price (USD)</span>
+          <span id="market-price-hint">Mkt: $152.00</span>
+        </div>
+        <input type="number" class="form-input" id="order-price" placeholder="0.00" value="152.00" step="0.01">
+      </div>
+
+      <div class="form-group">
+        <div class="form-label">
+          <span>Quantity (shares)</span>
+          <span>Balance: <span id="user-balance">$50,000</span></span>
+        </div>
+        <input type="number" class="form-input" id="order-qty" placeholder="0" value="10" min="1">
+      </div>
+
+      <div class="form-group">
+        <div class="form-label"><span>Time in Force</span></div>
+        <select class="form-select" id="order-tif">
+          <option value="DAY">Day Order</option>
+          <option value="GTC">Good Till Cancelled</option>
+          <option value="IOC">Immediate or Cancel</option>
+          <option value="FOK">Fill or Kill</option>
+        </select>
+      </div>
+
+      <div class="order-summary" id="order-summary">
+        <div class="summary-row"><span>Estimated Cost</span><span id="est-cost">$1,520.00</span></div>
+        <div class="summary-row"><span>Order Type</span><span id="sum-type">Limit</span></div>
+        <div class="summary-row"><span>Stock</span><span id="sum-stock">AAPL</span></div>
+        <div class="summary-row total"><span>Total</span><span id="sum-total">$1,520.00</span></div>
+      </div>
+
+      <button class="submit-btn buy" id="submit-btn" onclick="submitOrder()">
+        Place Buy Order
+      </button>
+    </div>
+
+    <div class="trades-wrapper">
+      <div class="panel-header" style="position:static;">
+        <span class="panel-title">Recent Trades</span>
+        <span class="panel-badge badge-blue" id="trades-count">0 trades</span>
+      </div>
+      <div class="trades-header">
+        <span>Side</span>
+        <span>Price</span>
+        <span>Qty</span>
+        <span style="text-align:right">Time</span>
+      </div>
+      <div id="trades-container">
+        <div class="empty-state">No trades yet. Place an order to get started.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: PORTFOLIO + ACTIVITY -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Portfolio</span>
+      <span class="panel-badge badge-green">Live</span>
+    </div>
+
+    <div class="api-status">
+      <div class="api-dot" id="api-dot"></div>
+      <span id="api-status-label">Fetching data...</span>
+    </div>
+
+    <div class="portfolio-card">
+      <div class="portfolio-label">Total Portfolio Value</div>
+      <div class="portfolio-value" id="port-total">$50,000.00</div>
+      <div class="portfolio-pnl positive" id="port-pnl">Loading...</div>
+    </div>
+
+    <div class="panel-header" style="position:static; margin-top:4px;">
+      <span class="panel-title">Holdings</span>
+    </div>
+
+    <div class="holdings-section" id="holdings-container">
+      <div class="empty-state">No holdings yet.</div>
+    </div>
+
+    <div class="panel-header" style="position:static;">
+      <span class="panel-title">Recent Activity</span>
+    </div>
+
+    <div class="activity-section" id="activity-container">
+      <div class="empty-state">No recent activity.</div>
+    </div>
+
+    <div style="padding: 12px;">
+      <div style="font-size:10px; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-muted); margin-bottom:8px;">Quick Stats</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        <div style="background:var(--bg-secondary); border-radius:8px; padding:10px; border:1px solid var(--border);">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:3px;">Orders Placed</div>
+          <div style="font-size:16px; font-weight:700; color:var(--accent-blue);" id="stat-orders">0</div>
+        </div>
+        <div style="background:var(--bg-secondary); border-radius:8px; padding:10px; border:1px solid var(--border);">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:3px;">Trades Executed</div>
+          <div style="font-size:16px; font-weight:700; color:var(--accent-green);" id="stat-trades">0</div>
+        </div>
+        <div style="background:var(--bg-secondary); border-radius:8px; padding:10px; border:1px solid var(--border);">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:3px;">Cash Balance</div>
+          <div style="font-size:14px; font-weight:700; color:var(--text-primary);" id="stat-cash">—</div>
+        </div>
+        <div style="background:var(--bg-secondary); border-radius:8px; padding:10px; border:1px solid var(--border);">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:3px;">Unrealized P&L</div>
+          <div style="font-size:14px; font-weight:700;" id="stat-pnl">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notification" id="notification">
+  <div class="notif-title" id="notif-title">Order Placed</div>
+  <div class="notif-body" id="notif-body"></div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:8000';
+const USER_ID = 1;
+const STOCK_MAP = { AAPL: 1, TSLA: 2, MSFT: 3, NVDA: 4, AMZN: 5 };
+let currentStock = 'AAPL';
+let currentSide = 'BUY';
+let priceHistory = [150, 151, 150.5, 152, 151.5, 152, 151.8, 152.5, 152];
+let priceLabels = Array.from({length: 9}, (_, i) => `T-${8-i}`);
+let chart;
+
+function showNotif(title, body, type='success') {
+  const n = document.getElementById('notification');
+  document.getElementById('notif-title').textContent = title;
+  document.getElementById('notif-title').className = `notif-title ${type}`;
+  document.getElementById('notif-body').textContent = body;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), 3500);
+}
+
+function switchStock(ticker, btn) {
+  currentStock = ticker;
+  document.querySelectorAll('.stock-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('ob-ticker').textContent = ticker;
+  document.getElementById('sum-stock').textContent = ticker;
+  fetchOrderBook();
+  fetchMarketSummary();
+}
+
+function switchSide(side) {
+  currentSide = side;
+  document.getElementById('tab-buy').classList.toggle('active', side === 'BUY');
+  document.getElementById('tab-sell').classList.toggle('active', side === 'SELL');
+  const btn = document.getElementById('submit-btn');
+  btn.className = `submit-btn ${side.toLowerCase()}`;
+  btn.textContent = `Place ${side === 'BUY' ? 'Buy' : 'Sell'} Order`;
+  updateSummary();
+}
+
+function updateOrderType() {
+  const type = document.getElementById('order-type').value;
+  const priceGroup = document.getElementById('price-group');
+  priceGroup.style.opacity = type === 'MARKET' ? '0.4' : '1';
+  priceGroup.style.pointerEvents = type === 'MARKET' ? 'none' : 'auto';
+  document.getElementById('sum-type').textContent = type === 'LIMIT' ? 'Limit' : 'Market';
+  updateSummary();
+}
+
+function updateSummary() {
+  const price = parseFloat(document.getElementById('order-price').value) || 0;
+  const qty = parseInt(document.getElementById('order-qty').value) || 0;
+  const total = (price * qty).toFixed(2);
+  document.getElementById('est-cost').textContent = `$${parseFloat(total).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+  document.getElementById('sum-total').textContent = `$${parseFloat(total).toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+}
+
+document.getElementById('order-price').addEventListener('input', updateSummary);
+document.getElementById('order-qty').addEventListener('input', updateSummary);
+
+async function submitOrder() {
+  const type = document.getElementById('order-type').value;
+  const price = parseFloat(document.getElementById('order-price').value);
+  const qty = parseInt(document.getElementById('order-qty').value);
+  const tif = document.getElementById('order-tif').value;
+
+  if (!qty || qty < 1) { showNotif('Error', 'Please enter a valid quantity', 'error'); return; }
+  if (type === 'LIMIT' && (!price || price <= 0)) { showNotif('Error', 'Limit orders require a price', 'error'); return; }
+
+  const body = {
+    user_id: USER_ID,
+    stock_id: STOCK_MAP[currentStock],
+    side: currentSide,
+    order_type: type,
+    quantity: qty,
+    time_in_force: tif
+  };
+  if (type === 'LIMIT') body.price = price;
+
+  const btn = document.getElementById('submit-btn');
+  btn.textContent = 'Processing...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API}/orders/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      const filled = data.filled_quantity;
+      const status = data.status;
+      showNotif('Order Executed', `${currentSide} ${qty} ${currentStock} — ${status} (${filled} filled)`, 'success');
+      fetchAll();
+      document.getElementById('stat-orders').textContent = parseInt(document.getElementById('stat-orders').textContent || 0) + 1;
+    } else {
+      showNotif('Order Rejected', data.detail || 'Something went wrong', 'error');
+    }
+  } catch (e) {
+    showNotif('Connection Error', 'Cannot reach IronLedger API. Make sure the server is running.', 'error');
+  }
+
+  btn.disabled = false;
+  switchSide(currentSide);
+}
+
+async function fetchOrderBook() {
+  try {
+    const res = await fetch(`${API}/orders/book/${currentStock}`);
+    const orders = await res.json();
+
+    const asks = orders.filter(o => o.side === 'SELL').sort((a, b) => parseFloat(b.price) - parseFloat(a.price));
+    const bids = orders.filter(o => o.side === 'BUY').sort((a, b) => parseFloat(b.price) - parseFloat(a.price));
+
+    const maxQty = Math.max(...orders.map(o => o.remaining || o.quantity), 1);
+
+    const asksHtml = asks.length > 0 ? asks.slice(0, 8).map(o => {
+      const pct = ((o.remaining || o.quantity) / maxQty * 100).toFixed(0);
+      const total = (parseFloat(o.price) * (o.remaining || o.quantity)).toFixed(0);
+      return `<div class="order-row ask">
+        <div class="fill-bar" style="width:${pct}%"></div>
+        <span class="col-price">$${parseFloat(o.price).toFixed(2)}</span>
+        <span class="col-qty">${o.remaining || o.quantity}</span>
+        <span class="col-total">${parseInt(total).toLocaleString()}</span>
+      </div>`;
+    }).join('') : '<div class="empty-state">No sell orders</div>';
+
+    const bidsHtml = bids.length > 0 ? bids.slice(0, 8).map(o => {
+      const pct = ((o.remaining || o.quantity) / maxQty * 100).toFixed(0);
+      const total = (parseFloat(o.price) * (o.remaining || o.quantity)).toFixed(0);
+      return `<div class="order-row bid">
+        <div class="fill-bar" style="width:${pct}%"></div>
+        <span class="col-price">$${parseFloat(o.price).toFixed(2)}</span>
+        <span class="col-qty">${o.remaining || o.quantity}</span>
+        <span class="col-total">${parseInt(total).toLocaleString()}</span>
+      </div>`;
+    }).join('') : '<div class="empty-state">No buy orders</div>';
+
+    document.getElementById('asks-container').innerHTML = asksHtml;
+    document.getElementById('bids-container').innerHTML = bidsHtml;
+
+    const bestAsk = asks.length > 0 ? Math.min(...asks.map(o => parseFloat(o.price))) : null;
+    const bestBid = bids.length > 0 ? Math.max(...bids.map(o => parseFloat(o.price))) : null;
+
+    if (bestAsk && bestBid) {
+      const spread = (bestAsk - bestBid).toFixed(2);
+      document.getElementById('ob-spread').textContent = `$${spread}`;
+      document.getElementById('m-spread').textContent = `$${spread}`;
+    } else {
+      document.getElementById('ob-spread').textContent = 'No spread';
+    }
+
+    document.getElementById('m-orders').textContent = orders.length;
+  } catch (e) {}
+}
+
+async function fetchMarketSummary() {
+  try {
+    const res = await fetch(`${API}/analytics/market/${currentStock}`);
+    const data = await res.json();
+
+    const last = data.last_price ? `$${parseFloat(data.last_price).toFixed(2)}` : '—';
+    const vwap = data.vwap ? `$${parseFloat(data.vwap).toFixed(2)}` : '—';
+    const vol = data.total_volume || '—';
+    const high = data.high ? `$${parseFloat(data.high).toFixed(2)}` : '—';
+    const low = data.low ? `$${parseFloat(data.low).toFixed(2)}` : '—';
+
+    document.getElementById('m-last').textContent = last;
+    document.getElementById('m-vwap').textContent = vwap;
+    document.getElementById('m-vol').textContent = vol.toLocaleString?.() || vol;
+    document.getElementById('m-high').textContent = high;
+    document.getElementById('m-low').textContent = low;
+    document.getElementById('ob-last').textContent = last;
+    document.getElementById('chart-price').textContent = last;
+    document.getElementById('chart-vwap').textContent = vwap;
+    document.getElementById('market-price-hint').textContent = `Mkt: ${last}`;
+    document.getElementById('m-trades').textContent = data.trade_count || '0';
+
+    if (data.last_price) {
+      const p = parseFloat(data.last_price);
+      priceHistory.push(p);
+      if (priceHistory.length > 20) priceHistory.shift();
+      priceLabels.push('Now');
+      if (priceLabels.length > 20) priceLabels.shift();
+      updateChart();
+    }
+  } catch (e) {}
+}
+
+async function fetchTrades() {
+  try {
+    const res = await fetch(`${API}/trades/stock/${currentStock}`);
+    const trades = await res.json();
+
+    const container = document.getElementById('trades-container');
+    document.getElementById('trades-count').textContent = `${trades.length} trades`;
+    document.getElementById('stat-trades').textContent = trades.length;
+
+    if (trades.length === 0) {
+      container.innerHTML = '<div class="empty-state">No trades yet.</div>';
+      return;
+    }
+
+    container.innerHTML = trades.slice(0, 20).map(t => {
+      const time = new Date(t.executed_at).toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
+      const isBuy = t.buy_order_id < t.sell_order_id;
+      return `<div class="trade-row">
+        <span class="col-side" style="color:${isBuy ? 'var(--accent-green)' : 'var(--accent-red)'}">
+          <div class="side-dot" style="background:${isBuy ? 'var(--accent-green)' : 'var(--accent-red)'}"></div>
+          ${isBuy ? 'BUY' : 'SELL'}
+        </span>
+        <span class="col-price">$${parseFloat(t.price).toFixed(2)}</span>
+        <span class="col-qty">${t.quantity}</span>
+        <span class="col-time">${time}</span>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+
+async function fetchPortfolio() {
+  try {
+    const res = await fetch(`${API}/analytics/portfolio/${USER_ID}`);
+    const data = await res.json();
+
+    const cash = parseFloat(data.cash_balance);
+    const invested = parseFloat(data.total_invested);
+    const currentVal = parseFloat(data.total_current_value);
+    const pnl = parseFloat(data.total_pnl);
+    const total = cash + currentVal;
+
+    document.getElementById('port-total').textContent = `$${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    document.getElementById('stat-cash').textContent = `$${cash.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0})}`;
+
+    const pnlEl = document.getElementById('port-pnl');
+    const statPnl = document.getElementById('stat-pnl');
+    if (pnl >= 0) {
+      pnlEl.textContent = `+$${pnl.toFixed(2)} today`;
+      pnlEl.className = 'portfolio-pnl positive';
+      statPnl.textContent = `+$${pnl.toFixed(2)}`;
+      statPnl.style.color = 'var(--accent-green)';
+    } else {
+      pnlEl.textContent = `-$${Math.abs(pnl).toFixed(2)} today`;
+      pnlEl.className = 'portfolio-pnl negative';
+      statPnl.textContent = `-$${Math.abs(pnl).toFixed(2)}`;
+      statPnl.style.color = 'var(--accent-red)';
+    }
+
+    const holdings = data.holdings;
+    const holdingsEl = document.getElementById('holdings-container');
+
+    if (!holdings || holdings.length === 0) {
+      holdingsEl.innerHTML = '<div class="empty-state">No holdings yet.</div>';
+    } else {
+      holdingsEl.innerHTML = holdings.map(h => {
+        const p = parseFloat(h.pnl);
+        const pct = parseFloat(h.pnl_percent);
+        const pos = p >= 0;
+        return `<div class="holding-row">
+          <div class="holding-left">
+            <span class="holding-ticker">${h.ticker}</span>
+            <span class="holding-shares">${h.quantity} shares @ $${parseFloat(h.avg_buy_price).toFixed(2)}</span>
+          </div>
+          <div class="holding-right">
+            <span class="holding-value">$${parseFloat(h.current_value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+            <span class="holding-pnl ${pos ? 'pos' : 'neg'}">${pos ? '+' : ''}$${p.toFixed(2)} (${pos ? '+' : ''}${pct.toFixed(2)}%)</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('user-balance').textContent = `$${cash.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0})}`;
+  } catch (e) {}
+}
+
+async function fetchActivity() {
+  try {
+    const res = await fetch(`${API}/events/user/${USER_ID}`);
+    const events = await res.json();
+
+    const relevant = events.filter(e => ['ORDER_PLACED', 'TRADE_EXECUTED'].includes(e.event_type)).slice(0, 6);
+    const container = document.getElementById('activity-container');
+
+    if (relevant.length === 0) {
+      container.innerHTML = '<div class="empty-state">No recent activity.</div>';
+      return;
+    }
+
+    container.innerHTML = relevant.map(e => {
+      const isTrade = e.event_type === 'TRADE_EXECUTED';
+      const d = e.data || {};
+      const side = d.side || (d.buyer_id === USER_ID ? 'BUY' : 'SELL');
+      const time = new Date(e.created_at).toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
+      const amount = d.total_cost ? `$${parseFloat(d.total_cost).toFixed(2)}` : (d.price && d.quantity ? `$${(parseFloat(d.price || 0) * (d.quantity || 0)).toFixed(2)}` : '—');
+
+      return `<div class="activity-item">
+        <div class="activity-icon ${isTrade ? (side === 'BUY' ? 'buy' : 'sell') : 'buy'}">
+          ${isTrade ? (side === 'BUY' ? 'B' : 'S') : '~'}
+        </div>
+        <div class="activity-text">
+          <div class="activity-title">${isTrade ? 'Trade Executed' : 'Order Placed'}</div>
+          <div class="activity-sub">${time} · ${e.event_type.replace('_', ' ').toLowerCase()}</div>
+        </div>
+        <span class="activity-amount">${amount}</span>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+
+function initChart() {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: priceLabels,
+      datasets: [{
+        data: priceHistory,
+        borderColor: '#00d4aa',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#00d4aa',
+        tension: 0.4,
+        fill: true,
+        backgroundColor: (ctx) => {
+          const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, 160);
+          gradient.addColorStop(0, 'rgba(0,212,170,0.2)');
+          gradient.addColorStop(1, 'rgba(0,212,170,0.01)');
+          return gradient;
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#141c2e',
+        borderColor: '#1e2d45',
+        borderWidth: 1,
+        titleColor: '#7a8499',
+        bodyColor: '#e8edf5',
+        callbacks: { label: ctx => `$${ctx.raw.toFixed(2)}` }
+      }},
+      scales: {
+        x: { display: false },
+        y: {
+          display: true,
+          position: 'right',
+          grid: { color: 'rgba(30,45,69,0.5)' },
+          ticks: {
+            color: '#4a5568',
+            font: { size: 10 },
+            callback: v => `$${v.toFixed(0)}`
+          }
+        }
+      }
+    }
+  });
+}
+
+function updateChart() {
+  if (!chart) return;
+  chart.data.labels = [...priceLabels];
+  chart.data.datasets[0].data = [...priceHistory];
+  chart.update('none');
+}
+
+async function checkApiStatus() {
+  try {
+    const res = await fetch(`${API}/`);
+    if (res.ok) {
+      document.getElementById('api-dot').className = 'api-dot connected';
+      document.getElementById('api-status-label').textContent = 'Connected to IronLedger API';
+      document.getElementById('api-status-text').textContent = 'API Online';
+    }
+  } catch (e) {
+    document.getElementById('api-dot').className = 'api-dot disconnected';
+    document.getElementById('api-status-label').textContent = 'API offline — start uvicorn server';
+    document.getElementById('api-status-text').textContent = 'API Offline';
+  }
+}
+
+async function fetchAll() {
+  await Promise.all([
+    fetchOrderBook(),
+    fetchMarketSummary(),
+    fetchTrades(),
+    fetchPortfolio(),
+    fetchActivity()
+  ]);
+}
+
+initChart();
+checkApiStatus();
+fetchAll();
+setInterval(fetchAll, 5000);
+setInterval(checkApiStatus, 10000);
+updateSummary();
+</script>
+</body>
+</html>
